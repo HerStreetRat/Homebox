@@ -2306,6 +2306,13 @@ const bountyDone = (b) => !!b.lastDone && b.lastDone >= periodStart(b.every || "
 // Missed: the last round ended without a claim (not for "as needed", paused, or bounties added this round). Worth +5 once, however many rounds were missed.
 // Missed bounties show "Missed" but pay no bonus (Red removed the +5 on 2026-12-05).
 const missedBonus = (b) => starsOf(b) < 1 ? 0 : XP.missed;
+// When the current round ends (the day before the next one starts); null for as-needed and one-time bounties.
+const ROUND_STEP = { day: [1, "days"], week: [7, "days"], "2weeks": [14, "days"], "5weeks": [35, "days"], month: [1, "months"], "2months": [2, "months"], quarter: [3, "months"], "6months": [6, "months"], year: [1, "years"] };
+function roundEnds(b) {
+  const st = ROUND_STEP[b.every || "week"]; if (!st) return null;
+  return addInterval(addInterval(periodStart(b.every || "week"), st[0], st[1]), -1, "days");
+}
+const niceShort = (s) => s ? parse(s).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 function bountyMissed(b) {
   const e = b.every || "week"; if (e === "asneeded" || e === "once" || bountyPaused(b) || bountyDone(b)) return false;
   const cur = periodStart(e), y = parse(cur); y.setDate(y.getDate() - 1); const prev = periodStart(e, fmt(y));
@@ -2347,7 +2354,7 @@ function renderBounties(ready) {
     return `<div class="row ${done ? "ok" : ""}">
       <span class="stripe"></span>
       <div class="main"><div class="title">${esc(b.title)}</div>
-        <div class="meta">${done ? `<span>${b.passed ? tv("Skipped with a pass", "Skipped with a Pass scroll") : tv("Done", "Claimed")}${by ? " by " + esc(by) : ""} · ${esc(nice(b.lastDone))}</span>` : `<span>${BOUNTY_EVERY[b.every || "week"][0]}</span>${bountyMissed(b) ? `<span class="txt-soon" title="Missed last round${missedBonus(b) ? `: +${missedBonus(b)} XP` : ""}">Missed${missedBonus(b) ? ` · +${missedBonus(b)}` : ""}</span>` : ""}`}<span title="${starsOf(b) * XP.star} XP">${starText(starsOf(b))}</span>${b.notes ? `<span>${esc(b.notes)}</span>` : ""}</div></div>
+        <div class="meta">${done ? `<span>${b.passed ? tv("Skipped with a pass", "Skipped with a Pass scroll") : tv("Done", "Claimed")}${by ? " by " + esc(by) : ""} · ${esc(nice(b.lastDone))}</span>${roundEnds(b) ? `<span>Next round ${esc(niceShort(addInterval(roundEnds(b), 1, "days")))}</span>` : ""}` : `<span>${BOUNTY_EVERY[b.every || "week"][0]}</span>${roundEnds(b) && (b.every || "week") !== "day" ? `<span title="Resets after this date">Due by ${esc(niceShort(roundEnds(b)))}</span>` : ""}${b.lastDone ? `<span>Last done ${esc(niceShort(b.lastDone))}${b.doneBy && heroById(b.doneBy) ? " by " + esc(heroById(b.doneBy).name) : ""}</span>` : ""}${bountyMissed(b) ? `<span class="txt-soon" title="Missed last round${missedBonus(b) ? `: +${missedBonus(b)} XP` : ""}">Missed${missedBonus(b) ? ` · +${missedBonus(b)}` : ""}</span>` : ""}`}<span title="${starsOf(b) * XP.star} XP">${starText(starsOf(b))}</span>${b.notes ? `<span>${esc(b.notes)}</span>` : ""}</div></div>
       <div class="side">${done ? `<button class="btn small" data-act="bounty-undo" data-id="${b.id}">Undo</button>` : `<button class="btn small primary" data-act="bounty-claim" data-id="${b.id}">${tv("Done", "Claim bounty")}</button>${canPass ? `<button class="btn small" data-act="bounty-pass" data-id="${b.id}" title="Spend ${pc} ${tokenWord(pc)}">${tv("Use a pass", "Use Pass scroll")} (${pc})</button>` : ""}`}<button class="btn small" data-act="edit-bounty" data-id="${b.id}">Edit</button></div>
     </div>`;
   };
