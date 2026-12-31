@@ -1337,7 +1337,7 @@ document.addEventListener("click", async (e) => {
       const d = bountyToday(), h = myHero(), missed = bountyMissed(b); let gain = "";
       if (await write(async () => {
         await S.db.doc("bounties/" + id).update({ lastDone: d, doneBy: h?.id || "", passed: false, history: [{ date: d, by: h?.id || "" }, ...(b.history || [])].slice(0, 60) });
-        gain = await awardXp(starsOf(b) * XP.star + (missed ? missedBonus(b) : 0), b.title, `bounty:${id}:${periodStart(b.every || "week", d)}`);
+        gain = await awardXp(starsOf(b) * XP.star + (missed ? missedBonus(b) : 0), b.title, `bounty:${id}:${roundKey(b, d)}`);
         gain += await useBountySpares(id, d, -1);
       })) toast((h ? tv("Done", "Bounty claimed!") : tv("Done. Pick who you are on the XP tab to earn XP.", "Claimed! Choose your hero in the Guild Hall to earn XP.")) + gain);
       return;
@@ -1362,7 +1362,7 @@ document.addEventListener("click", async (e) => {
       const [, ...rest] = b.history || [], h = heroById(b.doneBy);
       await write(async () => {
         if (b.passed && h) { const i = (h.spent || []).map((x) => x.name).lastIndexOf((S.boons.find((x) => x.pass)?.name || "Pass scroll") + ": " + b.title); if (i >= 0) await S.db.doc("heroes/" + h.id).update({ spent: h.spent.filter((_, j) => j !== i) }); }
-        await revokeXp(`bounty:${id}:${periodStart(b.every || "week", b.lastDone)}`, b.lastDone);
+        await revokeXp(`bounty:${id}:${roundKey(b, b.lastDone)}`, b.lastDone);
         if (!b.passed) await useBountySpares(id, b.lastDone, +1, rest[0]?.passed ? "" : rest[0]?.date || "");
         await S.db.doc("bounties/" + id).update({ lastDone: rest[0]?.date || "", doneBy: rest[0]?.by || "", passed: !!rest[0]?.passed, history: rest });
       }, "Undone");
@@ -2302,19 +2302,27 @@ function bountyListForm() {
   </form>`);
 }
 const bountyPaused = (b) => !!b.pausedUntil && b.pausedUntil > today();
-const bountyDone = (b) => !!b.lastDone && b.lastDone >= periodStart(b.every || "week");
+// 5-week bounties roll: the next one is due exactly 35 days after the last claim (Red, 2026-12-31), not on fixed blocks.
+const ROLL_DAYS = { "5weeks": 35 };
+const rollDays = (b) => ROLL_DAYS[b.every || "week"] || 0;
+const rollDue = (b) => b.lastDone ? addInterval(b.lastDone, rollDays(b), "days") : "";
+// XP ref for a claim: the round start, or the claim date itself for rolling bounties.
+const roundKey = (b, d) => rollDays(b) ? d : periodStart(b.every || "week", d);
+const bountyDone = (b) => !!b.lastDone && (rollDays(b) ? rollDue(b) > bountyToday() : b.lastDone >= periodStart(b.every || "week"));
 // Missed: the last round ended without a claim (not for "as needed", paused, or bounties added this round). Worth +5 once, however many rounds were missed.
 // Missed bounties show "Missed" but pay no bonus (Red removed the +5 on 2026-12-05).
 const missedBonus = (b) => starsOf(b) < 1 ? 0 : XP.missed;
 // When the current round ends (the day before the next one starts); null for as-needed and one-time bounties.
 const ROUND_STEP = { day: [1, "days"], week: [7, "days"], "2weeks": [14, "days"], "5weeks": [35, "days"], month: [1, "months"], "2months": [2, "months"], quarter: [3, "months"], "6months": [6, "months"], year: [1, "years"] };
 function roundEnds(b) {
+  if (rollDays(b)) return !b.lastDone ? null : bountyDone(b) ? addInterval(rollDue(b), -1, "days") : rollDue(b);
   const st = ROUND_STEP[b.every || "week"]; if (!st) return null;
   return addInterval(addInterval(periodStart(b.every || "week"), st[0], st[1]), -1, "days");
 }
 const niceShort = (s) => s ? parse(s).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 function bountyMissed(b) {
   const e = b.every || "week"; if (e === "asneeded" || e === "once" || bountyPaused(b) || bountyDone(b)) return false;
+  if (rollDays(b)) return !!b.lastDone && bountyToday() > rollDue(b) && !(b.pausedUntil && b.pausedUntil > rollDue(b));
   const cur = periodStart(e), y = parse(cur); y.setDate(y.getDate() - 1); const prev = periodStart(e, fmt(y));
   if (b.createdAt && b.createdAt.slice(0, 10) >= cur) return false;
   if (b.pausedUntil && b.pausedUntil > prev) return false;
