@@ -66,6 +66,11 @@ a.btn { color: var(--ink); text-decoration: none; display: inline-block }
 .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface) }
 .strip > div { padding: 12px 14px; border-left: 1px solid var(--line); min-width: 0 }
 .strip > div:first-child { border-left: 0 }
+/* Two stats share one box: urgent on the left, due this fortnight on the right. */
+.strip > .duo { display: flex; padding: 0 }
+.strip > .duo > div { flex: 1 1 0; min-width: 0; padding: 12px 14px }
+.strip > .duo > div + div { border-left: 1px dashed var(--line) }
+@media (max-width: 560px) { .strip > .duo > div { padding: 10px 8px } .strip > .duo > div > span { letter-spacing: .02em !important; font-size: 10px !important } }
 .strip b { display: block; font-family: var(--display); font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums }
 .strip span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em }
 .strip .over b { color: var(--over) } .strip b span { font: inherit; color: inherit; text-transform: none; letter-spacing: 0 } .strip .soon b { color: var(--soon) }
@@ -189,8 +194,9 @@ header.top .actions .btn::before { content: "+"; font-weight: 700; margin-right:
 .strip > div { border: 1px solid var(--line) !important; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); padding: 14px 16px; position: relative; overflow: hidden }
 .strip > div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--line) }
 .strip > div:first-child::before, .strip > div:last-child::before { background: var(--accent); opacity: .7 }
-.strip .over.has { background: linear-gradient(var(--over-soft), var(--over-soft)), var(--surface) } .strip .over::before { background: var(--over) }
-.strip .soon.has { background: linear-gradient(var(--soon-soft), var(--soon-soft)), var(--surface) } .strip .soon::before { background: var(--soon) }
+.strip > .has-over { background: linear-gradient(var(--over-soft), var(--over-soft)), var(--surface) } .strip > .duo::before { background: var(--soon) } .strip > .duo.has-over::before { background: var(--over) }
+.strip > .has-soon:not(.has-over) { background: linear-gradient(var(--soon-soft), var(--soon-soft)), var(--surface) }
+.strip > .duo { padding: 0 !important }
 .strip b { font-size: 30px }
 
 nav.tabs { gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow) }
@@ -287,7 +293,7 @@ dl.facts { padding: 12px 14px; border-radius: var(--radius); background: var(--s
 [data-skin="tavern"] .strip > div { background: var(--surface); border: 1px solid var(--line) !important; box-shadow: var(--shadow) }
 [data-skin="tavern"] .strip > div::before { width: 0 }
 [data-skin="tavern"] .strip b { font-family: var(--display); font-size: 32px; display: flex; align-items: center; gap: 8px }
-[data-skin="tavern"] .strip > div > span { font-family: var(--display); font-size: 11.5px; letter-spacing: .12em }
+[data-skin="tavern"] .strip > div > span, [data-skin="tavern"] .strip > .duo > div > span { font-family: var(--display); font-size: 11.5px; letter-spacing: .12em }
 .d20 { display: none }
 [data-skin="tavern"] .over b { display: flex; align-items: center; gap: 8px }
 [data-skin="tavern"] .d20 { display: inline-block; width: 26px; height: 26px; flex: none; color: var(--over) }
@@ -387,8 +393,14 @@ nav.tabs button { font-size: 14px !important; padding: 7px 10px !important; flex
 
   <div class="strip" id="strip">
     <div><b id="s-items">–</b><span data-tv="In the inventory">Items</span></div>
-    <div class="over"><b><svg class="d20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" opacity=".18" d="M12 1.5 21.5 7v10L12 22.5 2.5 17V7z"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M12 1.5 21.5 7v10L12 22.5 2.5 17V7zM12 1.5 7 9.5h10zM7 9.5 2.5 17M17 9.5 21.5 17M7 9.5 12 17l5-7.5M12 17v5.5M2.5 17H12h9.5M2.5 7 7 9.5M21.5 7 17 9.5"/></svg><span id="s-over">–</span></b><span data-tv="Urgent quests">Overdue</span></div>
-    <div class="soon"><b id="s-soon">–</b><span data-tv="Quests this fortnight">Due in 15 days</span></div>
+    <div class="duo" id="duo-quests">
+      <div class="over"><b><svg class="d20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" opacity=".18" d="M12 1.5 21.5 7v10L12 22.5 2.5 17V7z"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M12 1.5 21.5 7v10L12 22.5 2.5 17V7zM12 1.5 7 9.5h10zM7 9.5 2.5 17M17 9.5 21.5 17M7 9.5 12 17l5-7.5M12 17v5.5M2.5 17H12h9.5M2.5 7 7 9.5M21.5 7 17 9.5"/></svg><span id="s-over">–</span></b><span data-tv="Urgent quests">Overdue</span></div>
+      <div class="soon"><b id="s-soon">–</b><span data-tv="This fortnight">Due in 15 days</span></div>
+    </div>
+    <div class="duo" id="duo-bounties">
+      <div class="over"><b id="s-bover">–</b><span data-tv="Urgent bounties">Missed chores</span></div>
+      <div class="soon"><b id="s-bsoon">–</b><span data-tv="This fortnight">Due in 15 days</span></div>
+    </div>
     <div><b id="s-warr">–</b><span data-tv="Wards fading">Warranties ending</span></div>
   </div>
 
@@ -579,8 +591,15 @@ function render() {
   $("s-over").textContent = ready ? over : "–";
   $("s-soon").textContent = ready ? soon : "–";
   $("s-warr").textContent = ready ? warr : "–";
-  $("s-over").closest(".over").classList.toggle("has", ready && over > 0);
-  $("s-soon").parentElement.classList.toggle("has", ready && soon > 0);
+  // Bounties: urgent = missed last round; this fortnight = still open and due within SOON_DAYS.
+  const bOpen = S.bounties.filter((b) => !bountyDone(b) && !bountyPaused(b)), bReady = ready && S.bounties.length > 0;
+  const bover = bOpen.filter(bountyMissed).length;
+  const bsoon = bOpen.filter((b) => { if (bountyMissed(b)) return false; const e = roundEnds(b); return !!e && daysUntil(e) <= SOON_DAYS; }).length;
+  $("s-bover").textContent = bReady ? bover : "–";
+  $("s-bsoon").textContent = bReady ? bsoon : "–";
+  for (const [id, o, n, r] of [["duo-quests", over, soon, ready], ["duo-bounties", bover, bsoon, bReady]]) {
+    $(id).classList.toggle("has-over", r && o > 0); $(id).classList.toggle("has-soon", r && n > 0);
+  }
 
   const examples = S.items.some((i) => i.example) || S.tasks.some((t) => t.example) || S.parts.some((x) => x.example) || S.projects.some((x) => x.example);
   const real = S.items.filter((i) => !i.example).length + S.tasks.filter((t) => !t.example).length;
