@@ -2398,7 +2398,7 @@ function renderBounties(ready) {
   };
   const claims = S.bounties.flatMap((b) => (b.history || []).map((h) => ({ ...h, title: b.title }))).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 15);
   const recent = claims.length ? `<details class="claims" open><summary><h3 class="grp" style="display:inline">${tv("Recently done", "Recent claims")}</h3></summary><div class="log">${claims.map((c) => `<div class="entry"><span class="due">${esc(nice(c.date))}</span><span class="what">${esc(c.title)}${c.passed ? ` <span class="sm">(${tv("pass", "Pass scroll")})</span>` : ""}</span><b>${esc(heroById(c.by)?.name || "Someone")}</b></div>`).join("")}</div></details>` : "";
-  const groups = Object.entries(BOUNTY_EVERY).map(([k, [, label]]) => [k, label, S.bounties.filter((b) => (b.every || "week") === k && !bountyPaused(b)).sort((a, b) => a.title.localeCompare(b.title))]).filter((g) => g[2].length);
+  const groups = Object.entries(BOUNTY_EVERY).map(([k, [, label]]) => [k, label, S.bounties.filter((b) => (b.every || "week") === k && !bountyPaused(b)).sort((a, b) => (bountyMissed(b) - bountyMissed(a)) || a.title.localeCompare(b.title))]).filter((g) => g[2].length); // missed first, then A-Z
   const chips = groups.length > 1 ? `<div class="bchips">${groups.map(([k, , list]) => { const open = list.filter((b) => !bountyDone(b)).length; return `<button class="btn small${open ? "" : " quiet"}" data-act="bounty-jump" data-id="${k}">${BOUNTY_EVERY[k][0]} · ${open}</button>`; }).join("")}</div>` : "";
   box.innerHTML = who + chips + groups.map(([k, label, list]) => {
     const open = list.filter((b) => !bountyDone(b)), done = list.filter(bountyDone);
